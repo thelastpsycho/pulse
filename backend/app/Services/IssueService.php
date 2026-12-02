@@ -234,13 +234,14 @@ class IssueService
             $query->whereRaw('COALESCE(DATE(issue_date), DATE(created_at)) <= ?', [$filters['date_to']]);
         }
 
-        // Search by title, description, location, or room number
+        // Search by title, description, location, guest name, or room number
         if (!empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%")
                     ->orWhere('location', 'like', "%{$search}%")
+                    ->orWhere('name', 'like', "%{$search}%")
                     ->orWhere('room_number', 'like', "%{$search}%");
             });
         }
