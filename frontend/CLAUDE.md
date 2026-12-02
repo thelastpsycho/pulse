@@ -2,9 +2,9 @@
 
 ## Project Overview
 
-**GuestPulse** is a hotel operations issue tracking system with two components:
-- **Backend API**: Laravel app in `/Users/andikrisnatha/project/pulse/`
-- **Frontend**: This React app in `/Users/andikrisnatha/project/pulse1/`
+**GuestPulse** is a hotel operations issue tracking system with two components, both in this repo:
+- **Backend API**: Laravel app in `backend/`
+- **Frontend**: This React app in `frontend/` (this file)
 
 This is the **production frontend** for GuestPulse, connecting to the real API at `https://pulse.anvayabali.com/api` (or locally at `http://localhost:8000/api`).
 
@@ -359,7 +359,7 @@ npm run build
 
 ## Backend API Reference
 
-For the full Laravel backend implementation, see `/Users/andikrisnatha/project/pulse/`.
+For the full Laravel backend implementation, see `../backend/` (and `../backend/CLAUDE.md`).
 
 ### API Endpoints
 - **Auth**: `/api/login`, `/api/logout`, `/api/me`
