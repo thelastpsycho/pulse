@@ -21,8 +21,14 @@ class AiChatController extends Controller
     {
         abort_unless($request->user()->hasPermission('ai.chat.view'), 403);
 
-        if ($name === 'create-issue') {
-            abort_unless($request->user()->hasPermission('issues.create'), 403);
+        $requiredPermission = match ($name) {
+            'create-issue' => 'issues.create',
+            'update-issue' => 'issues.update',
+            'close-issue' => 'issues.close',
+            default => null,
+        };
+        if ($requiredPermission) {
+            abort_unless($request->user()->hasPermission($requiredPermission), 403);
         }
 
         $result = match ($name) {
@@ -51,6 +57,22 @@ class AiChatController extends Controller
             ),
             'create-issue' => $this->tools->createIssue(
                 $request->all(),
+                $request->user()->id,
+            ),
+            'update-issue' => $this->tools->updateIssue(
+                (int) $request->validate(['id' => 'required|integer'])['id'],
+                $request->except('id'),
+                $request->user()->id,
+            ),
+            'close-issue' => $this->tools->closeIssue(
+                (int) $request->validate(['id' => 'required|integer'])['id'],
+                $request->input('recovery'),
+                $request->filled('recovery_cost') ? (int) $request->input('recovery_cost') : null,
+                $request->has('training') ? $request->boolean('training') : null,
+            ),
+            'add-comment' => $this->tools->addComment(
+                (int) $request->validate(['issue_id' => 'required|integer'])['issue_id'],
+                $request->validate(['body' => 'required|string'])['body'],
                 $request->user()->id,
             ),
             default => throw new NotFoundHttpException("Unknown AI tool [{$name}]."),

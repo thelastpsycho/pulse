@@ -150,6 +150,64 @@ function buildServer() {
     }),
   );
 
+  server.tool(
+    "update-issue",
+    "Update fields on an existing open issue. Only open issues can be edited — " +
+      "closed/verified ones will be rejected. Only pass the fields you want to " +
+      "change; omitted fields are left as-is. Passing departments or issue_type " +
+      "replaces the existing assignment entirely, not merges with it.",
+    {
+      id: z.number(),
+      title: z.string().optional(),
+      description: z.string().optional(),
+      location: z.string().optional(),
+      guest_name: z.string().optional(),
+      room_number: z.string().optional(),
+      priority: z.enum(["low", "medium", "high", "urgent"]).optional(),
+      source: z.string().optional(),
+      nationality: z.string().optional(),
+      contact: z.string().optional(),
+      checkin_date: z.string().optional().describe("YYYY-MM-DD"),
+      checkout_date: z.string().optional().describe("YYYY-MM-DD"),
+      issue_date: z.string().optional().describe("YYYY-MM-DD"),
+      recovery: z.string().optional().describe("Recovery action taken"),
+      recovery_cost: z.number().optional(),
+      training: z.boolean().optional(),
+      issue_type: z.string().optional().describe("Issue type name, matched by name"),
+      departments: z.array(z.string()).min(1).optional().describe("Replaces existing department assignment"),
+    },
+    async (args) => ({
+      content: [{ type: "text", text: JSON.stringify(await pulseTool("update-issue", args)) }],
+    }),
+  );
+
+  server.tool(
+    "close-issue",
+    "Close an open issue. Optionally record the recovery action, its cost, and " +
+      "whether staff training is needed, in the same call.",
+    {
+      id: z.number(),
+      recovery: z.string().optional().describe("What was done to resolve it"),
+      recovery_cost: z.number().optional(),
+      training: z.boolean().optional(),
+    },
+    async (args) => ({
+      content: [{ type: "text", text: JSON.stringify(await pulseTool("close-issue", args)) }],
+    }),
+  );
+
+  server.tool(
+    "add-comment",
+    "Add a comment/note to an existing issue.",
+    {
+      issue_id: z.number(),
+      body: z.string(),
+    },
+    async (args) => ({
+      content: [{ type: "text", text: JSON.stringify(await pulseTool("add-comment", args)) }],
+    }),
+  );
+
   return server;
 }
 

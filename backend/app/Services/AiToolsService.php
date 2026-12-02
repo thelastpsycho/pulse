@@ -7,12 +7,17 @@ use App\Models\Issue;
 use App\Models\IssueComment;
 use App\Models\IssueType;
 use Carbon\Carbon;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 class AiToolsService
 {
+    public function __construct(private IssueService $issueService)
+    {
+    }
+
     /**
      * Resolve a named period (or explicit start/end dates) into a date range.
      */
@@ -259,29 +264,15 @@ class AiToolsService
             'created_by' => $createdByUserId,
         ]);
 
-        $unmatchedDepartments = [];
-        $departmentIds = [];
-        foreach ($validated['departments'] as $name) {
-            $department = Department::where('name', 'like', "%{$name}%")->first();
-            if ($department) {
-                $departmentIds[] = $department->id;
-            } else {
-                $unmatchedDepartments[] = $name;
-            }
-        }
+        [$departmentIds, $unmatchedDepartments] = $this->resolveDepartmentIds($validated['departments']);
         if ($departmentIds) {
             $issue->departments()->sync($departmentIds);
         }
 
-        $unmatchedIssueType = null;
-        if (!empty($validated['issue_type'])) {
-            $issueType = IssueType::where('name', 'like', "%{$validated['issue_type']}%")->first();
-            if ($issueType) {
-                $issue->update(['issue_type_id' => $issueType->id]);
-                $issue->issueTypes()->sync([$issueType->id]);
-            } else {
-                $unmatchedIssueType = $validated['issue_type'];
-            }
+        [$issueTypeId, $unmatchedIssueType] = $this->resolveIssueTypeId($validated['issue_type']);
+        if ($issueTypeId) {
+            $issue->update(['issue_type_id' => $issueTypeId]);
+            $issue->issueTypes()->sync([$issueTypeId]);
         }
 
         $issue->load(['departments', 'issueTypes']);
@@ -292,6 +283,152 @@ class AiToolsService
             'unmatched_departments' => $unmatchedDepartments,
             'unmatched_issue_type' => $unmatchedIssueType,
         ];
+    }
+
+    public function updateIssue(int $id, array $data, int $updatedByUserId): array
+    {
+        $issue = Issue::findOrFail($id);
+
+        if ($issue->status !== 'open') {
+            abort(409, "Issue #{$id} is {$issue->status} and can no longer be edited.");
+        }
+
+        $validated = Validator::make($data, [
+            'title' => ['sometimes', 'string', 'max:255'],
+            'description' => ['sometimes', 'string'],
+            'location' => ['sometimes', 'string', 'max:255'],
+            'guest_name' => ['sometimes', 'string', 'max:255'],
+            'room_number' => ['sometimes', 'string', 'max:100'],
+            'priority' => ['sometimes', 'in:low,medium,high,urgent'],
+            'source' => ['sometimes', 'string', 'max:100'],
+            'nationality' => ['sometimes', 'string', 'max:100'],
+            'contact' => ['sometimes', 'string', 'max:100'],
+            'checkin_date' => ['sometimes', 'date'],
+            'checkout_date' => ['sometimes', 'date'],
+            'issue_date' => ['sometimes', 'date'],
+            'recovery' => ['sometimes', 'string'],
+            'recovery_cost' => ['sometimes', 'integer'],
+            'training' => ['sometimes', 'boolean'],
+            'issue_type' => ['sometimes', 'string'],
+            'departments' => ['sometimes', 'array', 'min:1'],
+            'departments.*' => ['string'],
+        ])->validate();
+
+        if (empty($validated)) {
+            abort(422, 'Provide at least one field to update.');
+        }
+
+        $updateData = Arr::only($validated, [
+            'title', 'description', 'location', 'room_number', 'priority',
+            'source', 'nationality', 'contact', 'checkin_date', 'checkout_date',
+            'issue_date', 'recovery', 'recovery_cost', 'training',
+        ]);
+        if (array_key_exists('guest_name', $validated)) {
+            $updateData['name'] = $validated['guest_name'];
+        }
+        $updateData['updated_by'] = $updatedByUserId;
+
+        $unmatchedDepartments = [];
+        if (array_key_exists('departments', $validated)) {
+            [$departmentIds, $unmatchedDepartments] = $this->resolveDepartmentIds($validated['departments']);
+            $updateData['department_ids'] = $departmentIds;
+        }
+
+        $unmatchedIssueType = null;
+        if (array_key_exists('issue_type', $validated)) {
+            [$issueTypeId, $unmatchedIssueType] = $this->resolveIssueTypeId($validated['issue_type']);
+            if ($issueTypeId) {
+                $updateData['issue_type_id'] = $issueTypeId;
+                $updateData['issue_type_ids'] = [$issueTypeId];
+            }
+        }
+
+        $issue = $this->issueService->update($issue, $updateData);
+
+        return [
+            'updated' => true,
+            'issue' => $this->issueDetail($issue->id),
+            'unmatched_departments' => $unmatchedDepartments,
+            'unmatched_issue_type' => $unmatchedIssueType,
+        ];
+    }
+
+    public function closeIssue(int $id, ?string $recovery = null, ?int $recoveryCost = null, ?bool $training = null): array
+    {
+        $issue = Issue::findOrFail($id);
+
+        if ($issue->status !== 'open') {
+            abort(409, "Issue #{$id} is already {$issue->status}.");
+        }
+
+        $recoveryData = array_filter([
+            'recovery' => $recovery,
+            'recovery_cost' => $recoveryCost,
+            'training' => $training,
+        ], fn ($value) => $value !== null);
+
+        if ($recoveryData) {
+            $issue->update($recoveryData);
+        }
+
+        $this->issueService->close($issue);
+
+        return [
+            'closed' => true,
+            'issue' => $this->issueDetail($issue->id),
+        ];
+    }
+
+    public function addComment(int $issueId, string $body, int $userId): array
+    {
+        $issue = Issue::findOrFail($issueId);
+
+        $comment = IssueComment::create([
+            'issue_id' => $issue->id,
+            'user_id' => $userId,
+            'body' => $body,
+        ]);
+        $comment->load('user');
+
+        return [
+            'added' => true,
+            'comment' => [
+                'id' => $comment->id,
+                'issue_id' => $issue->id,
+                'user' => optional($comment->user)->name,
+                'body' => $comment->body,
+                'created_at' => optional($comment->created_at)->toDateTimeString(),
+            ],
+        ];
+    }
+
+    /**
+     * Fuzzy-match department names to IDs. Returns [matchedIds, unmatchedNames].
+     */
+    private function resolveDepartmentIds(array $names): array
+    {
+        $ids = [];
+        $unmatched = [];
+        foreach ($names as $name) {
+            $department = Department::where('name', 'like', "%{$name}%")->first();
+            if ($department) {
+                $ids[] = $department->id;
+            } else {
+                $unmatched[] = $name;
+            }
+        }
+
+        return [$ids, $unmatched];
+    }
+
+    /**
+     * Fuzzy-match an issue type name to an ID. Returns [id|null, unmatchedName|null].
+     */
+    private function resolveIssueTypeId(string $name): array
+    {
+        $issueType = IssueType::where('name', 'like', "%{$name}%")->first();
+
+        return $issueType ? [$issueType->id, null] : [null, $name];
     }
 
     private function compactIssue(Issue $issue): array
