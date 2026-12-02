@@ -38,6 +38,9 @@ Homestead.json
 Homestead.yaml
 /.claude/worktrees
 
+### Deploy credentials ###
+/.vscode/sftp.json
+
 ### Logs ###
 *.log
 
