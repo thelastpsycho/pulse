@@ -124,6 +124,32 @@ function buildServer() {
     }),
   );
 
+  server.tool(
+    "create-issue",
+    "Create a new GuestPulse issue (complaint). Every field is required — do not " +
+      "call this until you have gathered all of them from the user; ask follow-up " +
+      "questions for anything missing rather than guessing or leaving it blank.",
+    {
+      title: z.string().describe("Short issue title"),
+      description: z.string().describe("Full description of what happened"),
+      location: z.string().describe("Where the issue occurred, e.g. 'Room', 'Lobby'"),
+      guest_name: z.string().describe("Guest's name"),
+      room_number: z.string().describe("Room number"),
+      priority: z.enum(["low", "medium", "high", "urgent"]),
+      source: z.string().describe("How it was reported, e.g. 'phone', 'in-person', 'email'"),
+      nationality: z.string().describe("Guest's nationality"),
+      contact: z.string().describe("Guest's contact info (phone or email)"),
+      checkin_date: z.string().describe("YYYY-MM-DD"),
+      checkout_date: z.string().describe("YYYY-MM-DD, on or after checkin_date"),
+      issue_date: z.string().describe("YYYY-MM-DD, date the issue occurred"),
+      issue_type: z.string().describe("Issue type name (matched by name against existing types, e.g. 'Air Conditioning')"),
+      departments: z.array(z.string()).min(1).describe("Responsible department name(s), e.g. ['Engineering']"),
+    },
+    async (args) => ({
+      content: [{ type: "text", text: JSON.stringify(await pulseTool("create-issue", args)) }],
+    }),
+  );
+
   return server;
 }
 

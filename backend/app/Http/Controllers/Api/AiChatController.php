@@ -21,6 +21,10 @@ class AiChatController extends Controller
     {
         abort_unless($request->user()->hasPermission('ai.chat.view'), 403);
 
+        if ($name === 'create-issue') {
+            abort_unless($request->user()->hasPermission('issues.create'), 403);
+        }
+
         $result = match ($name) {
             'summary' => $this->tools->summary(
                 $request->input('period', 'last_week'),
@@ -44,6 +48,10 @@ class AiChatController extends Controller
             ),
             'issue-detail' => $this->tools->issueDetail(
                 (int) $request->validate(['id' => 'required|integer'])['id'],
+            ),
+            'create-issue' => $this->tools->createIssue(
+                $request->all(),
+                $request->user()->id,
             ),
             default => throw new NotFoundHttpException("Unknown AI tool [{$name}]."),
         };

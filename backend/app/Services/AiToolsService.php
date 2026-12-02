@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\Department;
 use App\Models\Issue;
 use App\Models\IssueComment;
+use App\Models\IssueType;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 class AiToolsService
@@ -217,6 +219,78 @@ class AiToolsService
                 'body' => $comment->body,
                 'created_at' => optional($comment->created_at)->toDateTimeString(),
             ])->all(),
+        ];
+    }
+
+    public function createIssue(array $data, int $createdByUserId): array
+    {
+        $validated = Validator::make($data, [
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string'],
+            'location' => ['required', 'string', 'max:255'],
+            'guest_name' => ['required', 'string', 'max:255'],
+            'room_number' => ['required', 'string', 'max:100'],
+            'priority' => ['required', 'in:low,medium,high,urgent'],
+            'source' => ['required', 'string', 'max:100'],
+            'nationality' => ['required', 'string', 'max:100'],
+            'contact' => ['required', 'string', 'max:100'],
+            'checkin_date' => ['required', 'date'],
+            'checkout_date' => ['required', 'date', 'after_or_equal:checkin_date'],
+            'issue_date' => ['required', 'date'],
+            'issue_type' => ['required', 'string'],
+            'departments' => ['required', 'array', 'min:1'],
+            'departments.*' => ['string'],
+        ])->validate();
+
+        $issue = Issue::create([
+            'title' => $validated['title'],
+            'description' => $validated['description'],
+            'location' => $validated['location'],
+            'name' => $validated['guest_name'],
+            'room_number' => $validated['room_number'],
+            'priority' => $validated['priority'],
+            'status' => 'open',
+            'source' => $validated['source'],
+            'nationality' => $validated['nationality'],
+            'contact' => $validated['contact'],
+            'checkin_date' => $validated['checkin_date'],
+            'checkout_date' => $validated['checkout_date'],
+            'issue_date' => $validated['issue_date'],
+            'created_by' => $createdByUserId,
+        ]);
+
+        $unmatchedDepartments = [];
+        $departmentIds = [];
+        foreach ($validated['departments'] as $name) {
+            $department = Department::where('name', 'like', "%{$name}%")->first();
+            if ($department) {
+                $departmentIds[] = $department->id;
+            } else {
+                $unmatchedDepartments[] = $name;
+            }
+        }
+        if ($departmentIds) {
+            $issue->departments()->sync($departmentIds);
+        }
+
+        $unmatchedIssueType = null;
+        if (!empty($validated['issue_type'])) {
+            $issueType = IssueType::where('name', 'like', "%{$validated['issue_type']}%")->first();
+            if ($issueType) {
+                $issue->update(['issue_type_id' => $issueType->id]);
+                $issue->issueTypes()->sync([$issueType->id]);
+            } else {
+                $unmatchedIssueType = $validated['issue_type'];
+            }
+        }
+
+        $issue->load(['departments', 'issueTypes']);
+
+        return [
+            'created' => true,
+            'issue' => $this->compactIssue($issue),
+            'unmatched_departments' => $unmatchedDepartments,
+            'unmatched_issue_type' => $unmatchedIssueType,
         ];
     }
 
