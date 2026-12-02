@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Department;
 use App\Models\Issue;
+use App\Models\IssueComment;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -178,6 +179,44 @@ class AiToolsService
         return [
             'total_found' => $issues->count(),
             'issues' => $issues->map(fn (Issue $issue) => $this->compactIssue($issue))->all(),
+        ];
+    }
+
+    public function issueDetail(int $id): array
+    {
+        $issue = Issue::with(['departments', 'issueTypes', 'assignedTo', 'createdBy', 'closedBy', 'comments.user'])
+            ->findOrFail($id);
+
+        return [
+            'id' => $issue->id,
+            'title' => $issue->title,
+            'description' => $issue->description,
+            'recovery' => $issue->recovery,
+            'recovery_cost' => $issue->recovery_cost,
+            'training' => $issue->training,
+            'status' => $issue->status,
+            'priority' => $issue->priority,
+            'source' => $issue->source,
+            'location' => $issue->location,
+            'room_number' => $issue->room_number,
+            'guest_name' => $issue->name,
+            'nationality' => $issue->nationality,
+            'contact' => $issue->contact,
+            'checkin_date' => optional($issue->checkin_date)->toDateString(),
+            'checkout_date' => optional($issue->checkout_date)->toDateString(),
+            'issue_date' => optional($issue->issue_date)->toDateString(),
+            'departments' => $issue->departments->pluck('name')->all(),
+            'issue_types' => $issue->issueTypes->pluck('name')->all(),
+            'assigned_to' => optional($issue->assignedTo)->name,
+            'created_by' => optional($issue->createdBy)->name,
+            'created_at' => optional($issue->created_at)->toDateTimeString(),
+            'closed_by' => optional($issue->closedBy)->name,
+            'closed_at' => optional($issue->closed_at)->toDateTimeString(),
+            'comments' => $issue->comments->map(fn (IssueComment $comment) => [
+                'user' => optional($comment->user)->name,
+                'body' => $comment->body,
+                'created_at' => optional($comment->created_at)->toDateTimeString(),
+            ])->all(),
         ];
     }
 

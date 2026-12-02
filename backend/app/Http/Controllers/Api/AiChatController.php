@@ -42,6 +42,9 @@ class AiChatController extends Controller
             'urgent-issues' => $this->tools->urgentIssues(
                 (int) $request->input('limit', 20),
             ),
+            'issue-detail' => $this->tools->issueDetail(
+                (int) $request->validate(['id' => 'required|integer'])['id'],
+            ),
             default => throw new NotFoundHttpException("Unknown AI tool [{$name}]."),
         };
 
