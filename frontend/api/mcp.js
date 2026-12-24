@@ -92,6 +92,28 @@ function buildServer() {
   );
 
   server.tool(
+    "search-issues",
+    "Keyword search across issue title/description/location, optionally scoped to a date " +
+      "range or status. Use this for open-ended topic questions (e.g. 'complaints about " +
+      "non-balcony rooms' -> query: 'balcony', exclude the ones you don't want, or just read " +
+      "through matches). Results are paginated via limit/offset — check has_more and total_found " +
+      "to decide whether to fetch more pages before summarizing.",
+    {
+      query: z.string().describe("Keyword to search for in title, description, or location"),
+      exclude: z.string().optional().describe("Keyword to exclude from the same fields"),
+      period: z.string().optional().describe("e.g. last_week, last_month, this_month, today"),
+      start_date: z.string().optional(),
+      end_date: z.string().optional(),
+      status: z.string().optional().describe("e.g. open, closed"),
+      limit: z.number().optional().describe("Max results per page (default 50, max 200)"),
+      offset: z.number().optional().describe("Number of matches to skip, for pagination"),
+    },
+    async (args) => ({
+      content: [{ type: "text", text: JSON.stringify(await pulseTool("search-issues", args)) }],
+    }),
+  );
+
+  server.tool(
     "department-stats",
     "Open/closed issue counts per department.",
     {

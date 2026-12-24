@@ -46,6 +46,16 @@ class AiChatController extends Controller
                 $request->validate(['guest_name' => 'required|string'])['guest_name'],
                 (int) $request->input('limit', 10),
             ),
+            'search-issues' => $this->tools->searchIssues(
+                $request->validate(['query' => 'required|string'])['query'],
+                $request->input('exclude'),
+                $request->input('period'),
+                $request->input('start_date'),
+                $request->input('end_date'),
+                $request->input('status'),
+                (int) $request->input('limit', 50),
+                (int) $request->input('offset', 0),
+            ),
             'department-stats' => $this->tools->departmentStats(
                 $request->input('period'),
             ),

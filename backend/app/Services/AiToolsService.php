@@ -123,6 +123,63 @@ class AiToolsService
         ];
     }
 
+    public function searchIssues(
+        string $query,
+        ?string $exclude = null,
+        ?string $period = null,
+        ?string $startDate = null,
+        ?string $endDate = null,
+        ?string $status = null,
+        int $limit = 50,
+        int $offset = 0,
+    ): array {
+        $limit = max(1, min($limit, 200));
+        $offset = max(0, $offset);
+
+        $base = Issue::query()
+            ->where(function ($q) use ($query) {
+                $q->where('title', 'like', "%{$query}%")
+                    ->orWhere('description', 'like', "%{$query}%")
+                    ->orWhere('location', 'like', "%{$query}%");
+            });
+
+        if ($exclude) {
+            $base->where(function ($q) use ($exclude) {
+                $q->where('title', 'not like', "%{$exclude}%")
+                    ->where('description', 'not like', "%{$exclude}%")
+                    ->where('location', 'not like', "%{$exclude}%");
+            });
+        }
+
+        if ($period || ($startDate && $endDate)) {
+            [$start, $end] = $this->resolveRange($period, $startDate, $endDate);
+            $base->whereBetween('created_at', [$start, $end]);
+        }
+
+        if ($status) {
+            $base->where('status', $status);
+        }
+
+        $totalFound = (clone $base)->count();
+
+        $issues = $base->with('departments')
+            ->latest()
+            ->skip($offset)
+            ->take($limit)
+            ->get();
+
+        return [
+            'query' => $query,
+            'exclude' => $exclude,
+            'total_found' => $totalFound,
+            'returned' => $issues->count(),
+            'offset' => $offset,
+            'limit' => $limit,
+            'has_more' => $offset + $issues->count() < $totalFound,
+            'issues' => $issues->map(fn (Issue $issue) => $this->compactIssue($issue))->all(),
+        ];
+    }
+
     public function departmentStats(?string $period = null): array
     {
         [$start, $end] = $period

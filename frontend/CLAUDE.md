@@ -165,7 +165,7 @@ Other test users available via API.
 - Vercel serverless function exposing GuestPulse's AI tools over MCP streamable-HTTP, replacing the former in-app chat assistant
 - Access gated by a `?key=` query param checked against `MCP_ACCESS_KEY`; authenticates to the Laravel API as a dedicated service account (`PULSE_MCP_EMAIL`/`PULSE_MCP_PASSWORD`) rather than user auth
 - Proxies to the same backend endpoints as before: `POST /api/ai/tools/{name}` (see `AiToolsService`/`AiChatController` in the Laravel backend)
-- Available tools: `summary`, `room-search`, `guest-search`, `department-stats`, `urgent-issues`, `issue-detail`
+- Available tools: `summary`, `room-search`, `guest-search`, `search-issues`, `department-stats`, `urgent-issues`, `issue-detail`, `create-issue`, `update-issue`, `close-issue`, `add-comment`
 
 ## Permission System
 
