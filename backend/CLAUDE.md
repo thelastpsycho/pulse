@@ -1,4 +1,3 @@
-<!-- GSD:project-start source:PROJECT.md -->
 ## Project
 
 **Pulse**
@@ -17,9 +16,7 @@ If issues can be tracked, assigned, and closed efficiently — with visibility i
 - **Mobile**: Touch-friendly interfaces must work on tablets and phones
 - **Offline**: No offline capability requirement (always connected)
 - **Accessibility**: WCAG 2.1 AA compliance where feasible
-<!-- GSD:project-end -->
 
-<!-- GSD:stack-start source:codebase/STACK.md -->
 ## Technology Stack
 
 ## Languages
@@ -74,9 +71,7 @@ If issues can be tracked, assigned, and closed efficiently — with visibility i
 - Composer dependencies installed
 - Node.js + npm for asset building
 - Database: SQLite, MySQL, PostgreSQL, or SQL Server
-<!-- GSD:stack-end -->
 
-<!-- GSD:conventions-start source:CONVENTIONS.md -->
 ## Conventions
 
 ## Naming Patterns
@@ -169,9 +164,7 @@ If issues can be tracked, assigned, and closed efficiently — with visibility i
 - Call order: dependencies first (roles before users)
 - `firstOrCreate()` for idempotent seeding
 - Permission synchronization to roles
-<!-- GSD:conventions-end -->
 
-<!-- GSD:architecture-start source:ARCHITECTURE.md -->
 ## Architecture
 
 ## Pattern Overview
@@ -276,26 +269,3 @@ If issues can be tracked, assigned, and closed efficiently — with visibility i
 - Eager loading: `with(['departments', 'issueTypes', 'createdBy'])`
 - Indexes: Defined in migrations (status, priority, assigned_to_user_id, closed_at)
 - N+1 prevention: Resource transformation checks `$this->whenLoaded()`
-<!-- GSD:architecture-end -->
-
-<!-- GSD:workflow-start source:GSD defaults -->
-## GSD Workflow Enforcement
-
-Before using Edit, Write, or other file-changing tools, start work through a GSD command so planning artifacts and execution context stay in sync.
-
-Use these entry points:
-- `/gsd:quick` for small fixes, doc updates, and ad-hoc tasks
-- `/gsd:debug` for investigation and bug fixing
-- `/gsd:execute-phase` for planned phase work
-
-Do not make direct repo edits outside a GSD workflow unless the user explicitly asks to bypass it.
-<!-- GSD:workflow-end -->
-
-
-
-<!-- GSD:profile-start -->
-## Developer Profile
-
-> Profile not yet configured. Run `/gsd:profile-user` to generate your developer profile.
-> This section is managed by `generate-claude-profile` -- do not edit manually.
-<!-- GSD:profile-end -->
