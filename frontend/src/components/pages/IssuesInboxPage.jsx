@@ -451,6 +451,22 @@ function IssueDetailPaneInbox({ id, onChange }) {
     window.toast.success("Issue deleted"); navIB("/issues"); onChange?.();
   };
 
+  // Older issues created before activity logging existed have no "created" row;
+  // fall back to the issue's own createdBy/created_at so the creator is never unknown.
+  const activityLogs = issue.activityLogs || [];
+  const hasCreatedEntry = activityLogs.some(a => a.action === "created");
+  const timelineItems = [
+    ...(hasCreatedEntry ? [] : [{
+      id: "created-fallback",
+      action: "created",
+      description: "Issue was created",
+      actor: issue.createdBy || null,
+      created_at: issue.created_at,
+    }]),
+    ...activityLogs,
+    ...(issue.comments || []),
+  ];
+
   return (
     <div className="flex-1 min-w-0 overflow-y-auto bg-bg-soft flex flex-col">
       {/* Sticky toolbar */}
@@ -593,11 +609,10 @@ function IssueDetailPaneInbox({ id, onChange }) {
           <SectionTitleIB>Activity</SectionTitleIB>
           <div className="relative pl-3.5">
             <div className="absolute left-3.5 top-1.5 bottom-7 w-px bg-black/8"/>
-            {(issue.activityLogs || []).length === 0 && (issue.comments || []).length === 0 &&
+            {timelineItems.length === 0 &&
               <div className="pl-3.5 text-muted-light text-[13.5px] italic">No activity yet.</div>
             }
-            {/* Combine activity logs and comments, sort by created_at */}
-            {[...(issue.activityLogs || []), ...(issue.comments || [])]
+            {[...timelineItems]
               .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
               .map((item) => {
                 // Check if it's a comment (has body) or activity log (has action)

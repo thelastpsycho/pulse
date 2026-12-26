@@ -304,7 +304,10 @@ class AiToolsService
             'departments.*' => ['string'],
         ])->validate();
 
-        $issue = Issue::create([
+        [$departmentIds, $unmatchedDepartments] = $this->resolveDepartmentIds($validated['departments']);
+        [$issueTypeId, $unmatchedIssueType] = $this->resolveIssueTypeId($validated['issue_type']);
+
+        $issue = $this->issueService->create([
             'title' => $validated['title'],
             'description' => $validated['description'],
             'location' => $validated['location'],
@@ -319,18 +322,10 @@ class AiToolsService
             'checkout_date' => $validated['checkout_date'],
             'issue_date' => $validated['issue_date'],
             'created_by' => $createdByUserId,
+            'issue_type_id' => $issueTypeId,
+            'department_ids' => $departmentIds,
+            'issue_type_ids' => $issueTypeId ? [$issueTypeId] : [],
         ]);
-
-        [$departmentIds, $unmatchedDepartments] = $this->resolveDepartmentIds($validated['departments']);
-        if ($departmentIds) {
-            $issue->departments()->sync($departmentIds);
-        }
-
-        [$issueTypeId, $unmatchedIssueType] = $this->resolveIssueTypeId($validated['issue_type']);
-        if ($issueTypeId) {
-            $issue->update(['issue_type_id' => $issueTypeId]);
-            $issue->issueTypes()->sync([$issueTypeId]);
-        }
 
         $issue->load(['departments', 'issueTypes']);
 

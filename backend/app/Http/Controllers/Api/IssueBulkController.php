@@ -7,11 +7,16 @@ use App\Http\Requests\Api\Issue\StoreIssueRequest;
 use App\Http\Requests\Api\Issue\UpdateIssueRequest;
 use App\Http\Resources\IssueResource;
 use App\Models\Issue;
+use App\Services\IssueService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class IssueBulkController extends Controller
 {
+    public function __construct(private IssueService $issueService)
+    {
+    }
+
     public function bulkCreate(Request $request): JsonResponse
     {
         $request->validate([
@@ -29,25 +34,17 @@ class IssueBulkController extends Controller
         ]);
 
         $issues = collect($request->issues)->map(function ($issueData) {
-            $issue = Issue::create([
+            return $this->issueService->create([
                 'title' => $issueData['title'],
                 'description' => $issueData['description'] ?? null,
                 'priority' => $issueData['priority'],
                 'status' => $issueData['status'] ?? 'open',
                 'issue_date' => $issueData['issue_date'] ?? now(),
                 'assigned_to_user_id' => $issueData['assigned_to_user_id'] ?? null,
-                'created_by_user_id' => auth()->id(),
+                'created_by' => auth()->id(),
+                'department_ids' => $issueData['department_ids'] ?? [],
+                'issue_type_ids' => $issueData['issue_type_ids'] ?? [],
             ]);
-
-            if (isset($issueData['department_ids'])) {
-                $issue->departments()->sync($issueData['department_ids']);
-            }
-
-            if (isset($issueData['issue_type_ids'])) {
-                $issue->issueTypes()->sync($issueData['issue_type_ids']);
-            }
-
-            return $issue;
         });
 
         return response()->json([
@@ -79,7 +76,8 @@ class IssueBulkController extends Controller
             });
 
             if (!empty($updateData)) {
-                $issue->update($updateData);
+                $updateData['updated_by'] = auth()->id();
+                $this->issueService->update($issue, $updateData);
                 $updatedCount++;
             }
         }
@@ -103,7 +101,7 @@ class IssueBulkController extends Controller
 
         foreach ($issues as $issue) {
             $this->authorize('delete', $issue);
-            $issue->delete();
+            $this->issueService->delete($issue);
             $deletedCount++;
         }
 
@@ -128,7 +126,7 @@ class IssueBulkController extends Controller
 
         foreach ($issues as $issue) {
             $this->authorize('update', $issue);
-            $issue->close(auth()->id(), $request->note ?? null);
+            $this->issueService->close($issue, $request->note ?? null);
             $closedCount++;
         }
 
@@ -153,7 +151,7 @@ class IssueBulkController extends Controller
 
         foreach ($issues as $issue) {
             $this->authorize('update', $issue);
-            $issue->reopen();
+            $this->issueService->reopen($issue);
             $reopenedCount++;
         }
 

@@ -58,18 +58,20 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
     // Issues API
     Route::name('api.')->group(function () {
-        Route::apiResource('issues', IssueController::class);
-        Route::post('/issues/{issue}/close', [IssueController::class, 'close'])->name('issues.close');
-        Route::post('/issues/{issue}/reopen', [IssueController::class, 'reopen'])->name('issues.reopen');
-        Route::post('/issues/{issue}/verify', [IssueController::class, 'verify'])->name('issues.verify');
-        Route::get('/issues/{issue}/comments', [IssueCommentController::class, 'index'])->name('issues.comments');
-
-        // Bulk operations
+        // Bulk operations (registered before the {issue} wildcard routes below, otherwise
+        // e.g. POST /issues/bulk/close matches POST /issues/{issue}/close first with
+        // {issue} = "bulk", which fails route-model binding and 404s).
         Route::post('/issues/bulk/create', [IssueBulkController::class, 'bulkCreate'])->name('issues.bulk.create');
         Route::put('/issues/bulk/update', [IssueBulkController::class, 'bulkUpdate'])->name('issues.bulk.update');
         Route::delete('/issues/bulk/delete', [IssueBulkController::class, 'bulkDelete'])->name('issues.bulk.delete');
         Route::post('/issues/bulk/close', [IssueBulkController::class, 'bulkClose'])->name('issues.bulk.close');
         Route::post('/issues/bulk/reopen', [IssueBulkController::class, 'bulkReopen'])->name('issues.bulk.reopen');
+
+        Route::apiResource('issues', IssueController::class);
+        Route::post('/issues/{issue}/close', [IssueController::class, 'close'])->name('issues.close');
+        Route::post('/issues/{issue}/reopen', [IssueController::class, 'reopen'])->name('issues.reopen');
+        Route::post('/issues/{issue}/verify', [IssueController::class, 'verify'])->name('issues.verify');
+        Route::get('/issues/{issue}/comments', [IssueCommentController::class, 'index'])->name('issues.comments');
     });
 
     // Issue Comments API

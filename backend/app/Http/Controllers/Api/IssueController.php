@@ -103,19 +103,8 @@ class IssueController extends Controller
         $data = $request->validated();
         $data['created_by'] = auth()->id();
 
-        $issue = Issue::create($data);
-
-        // Sync departments
-        if ($request->has('department_ids')) {
-            $issue->departments()->sync($request->department_ids);
-        }
-
-        // Sync issue types
-        if ($request->has('issue_type_ids')) {
-            $issue->issueTypes()->sync($request->issue_type_ids);
-        }
-
-        $issue->load(['departments', 'issueTypes', 'issueTypes.issueCategory', 'createdBy']);
+        $issue = $this->issueService->create($data);
+        $issue->load(['departments', 'issueTypes', 'issueTypes.issueCategory', 'createdBy', 'activityLogs.actor']);
 
         return new IssueResource($issue);
     }
