@@ -58,7 +58,12 @@ class IssueService
 
             // Log activity for each change
             foreach ($changes as $change) {
-                $this->logActivity($issue, 'updated', $change);
+                $this->logActivity($issue, 'updated', $change['description'], [
+                    'field' => $change['field'],
+                    'field_label' => $change['label'],
+                    'old_value' => $change['old'],
+                    'new_value' => $change['new'],
+                ]);
             }
 
             return $issue->load(['departments', 'issueTypes', 'createdBy', 'assignedTo']);
@@ -275,12 +280,22 @@ class IssueService
                 $oldValue = $issue->$field;
 
                 if ($field === 'assigned_to') {
-                    $oldUser = $issue->assignedTo?->name ?? 'Unassigned';
-                    $newUser = User::find($newValue)?->name ?? 'Unassigned';
-                    $changes[] = "{$fieldLabels[$field]} changed from {$oldUser} to {$newUser}";
+                    $oldDisplay = $issue->assignedTo?->name ?? 'Unassigned';
+                    $newDisplay = User::find($newValue)?->name ?? 'Unassigned';
                 } elseif (isset($fieldLabels[$field])) {
-                    $changes[] = "{$fieldLabels[$field]} changed from {$oldValue} to {$newValue}";
+                    $oldDisplay = (string) $oldValue;
+                    $newDisplay = (string) $newValue;
+                } else {
+                    continue;
                 }
+
+                $changes[] = [
+                    'field' => $field,
+                    'label' => $fieldLabels[$field],
+                    'old' => $oldDisplay,
+                    'new' => $newDisplay,
+                    'description' => "{$fieldLabels[$field]} changed from {$oldDisplay} to {$newDisplay}",
+                ];
             }
         }
 
@@ -290,18 +305,18 @@ class IssueService
     /**
      * Log activity for an issue.
      */
-    protected function logActivity(Issue $issue, string $action, string $description): void
+    protected function logActivity(Issue $issue, string $action, string $description, array $extraMeta = []): void
     {
         ActivityLog::create([
             'subject_type' => Issue::class,
             'subject_id' => $issue->id,
             'actor_user_id' => Auth::id(),
             'action' => $action,
-            'meta' => [
+            'meta' => array_merge([
                 'description' => $description,
                 'ip_address' => request()->ip(),
                 'user_agent' => request()->userAgent(),
-            ],
+            ], $extraMeta),
         ]);
     }
 

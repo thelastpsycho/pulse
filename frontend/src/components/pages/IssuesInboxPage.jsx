@@ -629,7 +629,12 @@ function IssueDetailPaneInbox({ id, onChange }) {
                     />
                   );
                 } else {
-                  // It's an activity log
+                  // It's an activity log. Field edits carry structured old/new values in
+                  // meta (set in IssueService::update); render those as a styled diff
+                  // instead of the flattened "X changed from A to B" sentence so the old
+                  // and new values are visually distinct.
+                  const hasDiff = item.action === "updated" && item.meta?.field_label
+                    && item.meta?.old_value !== undefined && item.meta?.new_value !== undefined;
                   return (
                     <TimelineEntryIB
                       key={`activity-${item.id}`}
@@ -637,7 +642,12 @@ function IssueDetailPaneInbox({ id, onChange }) {
                       color={getActivityColor(item.action)}
                       actor={item.actor?.name || "System"}
                       at={item.created_at}
-                      text={item.description}
+                      text={hasDiff ? null : item.description}
+                      diff={hasDiff ? {
+                        label: item.meta.field_label,
+                        oldValue: item.meta.old_value,
+                        newValue: item.meta.new_value,
+                      } : null}
                     />
                   );
                 }
@@ -678,7 +688,7 @@ function SectionTitleIB({ children }) {
   return <div className="text-[11.5px] text-muted-light font-semibold uppercase tracking-[0.06em] my-0 mx-0 mb-3">{children}</div>;
 }
 
-function TimelineEntryIB({ icon, color, actor, at, text }) {
+function TimelineEntryIB({ icon, color, actor, at, text, diff }) {
   return (
     <div className="relative pl-7 pb-4.5">
       <div className="absolute left-[-8px] top-0.25 w-[22px] h-[22px] rounded-[22px] grid place-items-center shadow-[0_0_0_4px_#fafafa]" style={{ background: color }}>
@@ -689,7 +699,16 @@ function TimelineEntryIB({ icon, color, actor, at, text }) {
           <span className="font-semibold">{actor}</span>
           <span className="text-muted"> · {timeAgoIB(at)}</span>
         </div>
-        <div className="text-sm text-text-secondary mt-0.75 leading-[1.5] preserve-whitespace">{text}</div>
+        {diff ? (
+          <div className="text-sm mt-0.75 leading-[1.5]">
+            <span className="text-text-secondary">{diff.label} changed from </span>
+            <span className="line-through text-muted-light">{diff.oldValue}</span>
+            <span className="text-text-secondary"> to </span>
+            <span className="font-medium text-text">{diff.newValue}</span>
+          </div>
+        ) : (
+          <div className="text-sm text-text-secondary mt-0.75 leading-[1.5] preserve-whitespace">{text}</div>
+        )}
       </div>
     </div>
   );
